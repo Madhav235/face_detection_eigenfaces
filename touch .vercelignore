@@ -1,0 +1,11 @@
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+backend/dataset/
+backend/uploads/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/test_preprocessing.py
+frontend/node_modules/
+frontend/dist/
