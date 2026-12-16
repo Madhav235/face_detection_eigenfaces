@@ -262,9 +262,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+allowed_origins = [
+    "http://localhost:5173",
+    "https://face-detection-eigenfaces.vercel.app",
+]
+if extra_origin := os.environ.get("FRONTEND_URL"):
+    allowed_origins.append(extra_origin.rstrip("/"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"^https://face-detection-eigenfaces(-[a-z0-9-]+)?\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

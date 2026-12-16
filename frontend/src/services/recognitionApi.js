@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://face-detection-eigenfaces-wtnk.vercel.app'
+).replace(/\/+$/, '');
 const RECOGNIZE_ENDPOINT = `${API_BASE_URL}/recognize`;
 const UPLOAD_DATASET_ENDPOINT = `${API_BASE_URL}/upload-dataset`;
 const MEAN_FACE_VISUALIZATION_ENDPOINT = `${API_BASE_URL}/visualizations/mean-face`;
@@ -32,11 +35,11 @@ function extractErrorMessage(error) {
           return data.error;
         }
       }
-      return `Recognition failed with status ${error.response.status}.`;
+      return `Request failed with status ${error.response.status}.`;
     }
 
     if (error.request) {
-      return 'Unable to reach the FastAPI server at http://localhost:8000. Please verify the backend is running.';
+      return `Unable to reach the FastAPI server at ${API_BASE_URL}. Please verify the backend is running and CORS is enabled.`;
     }
   }
 
@@ -94,7 +97,7 @@ function normalizeRecognitionResponse(data) {
 }
 
 /**
- * Uploads an image file to POST http://localhost:8000/recognize as multipart/form-data
+ * Uploads an image file to POST ${API_BASE_URL}/recognize as multipart/form-data
  * using field name "file".
  *
  * @param {File} file
