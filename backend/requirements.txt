@@ -1,0 +1,9 @@
+# Backend dependencies
+fastapi
+uvicorn[standard]
+numpy
+opencv-python
+matplotlib
+pillow
+python-multipart
+scikit-learn

@@ -1,0 +1,7 @@
+{
+    "python.analysis.extraPaths": [
+        "./"
+    ],
+    "editor.defaultFormatter": "ms-python.black-formatter",
+    "editor.formatOnSave": true
+}
