@@ -1,9 +1,6 @@
-# Backend dependencies
+# Backend runtime dependencies (kept minimal for Vercel serverless limits)
 fastapi
-uvicorn[standard]
+uvicorn
 numpy
-opencv-python
-matplotlib
-pillow
+opencv-python-headless
 python-multipart
-scikit-learn

@@ -3,6 +3,7 @@
 import base64
 from contextlib import asynccontextmanager
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -14,7 +15,6 @@ import cv2
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
-from sklearn.model_selection import train_test_split
 
 # Ensure the backend directory is importable whether Uvicorn is launched from
 # inside `backend/` or from the project root.
@@ -39,7 +39,11 @@ from algorithms.eigenfaces import (  # noqa: E402
 from algorithms.preprocessing import flatten_image, load_dataset, load_image  # noqa: E402
 from algorithms.recognition import predict_face  # noqa: E402
 
-UPLOADS_DIR = BASE_DIR / "uploads" / "datasets"
+UPLOADS_DIR = (
+    Path("/tmp/eigenfaces_uploads/datasets")
+    if os.environ.get("VERCEL")
+    else BASE_DIR / "uploads" / "datasets"
+)
 VARIANCE_THRESHOLD = 0.95
 TEST_SPLIT_RATIO = 0.3
 
@@ -103,6 +107,31 @@ def _can_apply_stratified_split(y: np.ndarray, test_size: float) -> bool:
     return test_count >= num_classes and train_count >= num_classes
 
 
+def _stratified_train_test_split(
+    X: np.ndarray,
+    y: np.ndarray,
+    test_size: float = 0.3,
+    random_state: int = 42,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Perform a reproducible stratified train/test split using NumPy."""
+    rng = np.random.default_rng(random_state)
+    train_indices: list[int] = []
+    test_indices: list[int] = []
+
+    for label in np.unique(y):
+        label_idx = np.flatnonzero(y == label)
+        shuffled = rng.permutation(label_idx)
+        n_test = max(1, int(round(len(shuffled) * test_size)))
+        if n_test >= len(shuffled):
+            n_test = len(shuffled) - 1
+        test_indices.extend(shuffled[:n_test].tolist())
+        train_indices.extend(shuffled[n_test:].tolist())
+
+    train_idx = np.array(train_indices, dtype=int)
+    test_idx = np.array(test_indices, dtype=int)
+    return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
+
+
 def initialize_eigenfaces_model(
     dataset_path: Path, dataset_name: str | None = None
 ) -> dict[str, Any]:
@@ -125,12 +154,11 @@ def initialize_eigenfaces_model(
         )
 
     if _can_apply_stratified_split(y, TEST_SPLIT_RATIO):
-        X_train, X_test, y_train, _ = train_test_split(
+        X_train, X_test, y_train, _ = _stratified_train_test_split(
             X,
             y,
             test_size=TEST_SPLIT_RATIO,
             random_state=42,
-            stratify=y,
         )
         split_applied = True
     else:
