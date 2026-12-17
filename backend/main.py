@@ -37,7 +37,7 @@ from algorithms.eigenfaces import (  # noqa: E402
     sort_eigenvalues,
 )
 from algorithms.preprocessing import flatten_image, load_dataset, load_image  # noqa: E402
-from algorithms.recognition import predict_face  # noqa: E402
+from algorithms.recognition import calibrate_distance_threshold, predict_face  # noqa: E402
 
 UPLOADS_DIR = (
     Path("/tmp/eigenfaces_uploads/datasets")
@@ -66,6 +66,7 @@ model_state: dict[str, Any] = {
     "explained_variance": None,
     "train_weights": None,
     "train_labels": None,
+    "threshold": None,
     "dataset_name": None,
     "dataset_path": None,
     "image_height": 0,
@@ -154,7 +155,7 @@ def initialize_eigenfaces_model(
         )
 
     if _can_apply_stratified_split(y, TEST_SPLIT_RATIO):
-        X_train, X_test, y_train, _ = _stratified_train_test_split(
+        X_train, X_test, y_train, y_test = _stratified_train_test_split(
             X,
             y,
             test_size=TEST_SPLIT_RATIO,
@@ -164,6 +165,7 @@ def initialize_eigenfaces_model(
     else:
         X_train, y_train = X, y
         X_test = np.empty((0, X.shape[1]), dtype=X.dtype)
+        y_test = np.empty((0,), dtype=y.dtype)
         split_applied = False
 
     mean_face = calculate_mean_face(X_train)
@@ -190,6 +192,18 @@ def initialize_eigenfaces_model(
     selected_eigenfaces = select_eigenfaces(normalized_eigenfaces, k)
     train_weights = project_faces(centered_data, selected_eigenfaces)
 
+    test_weights = (
+        project_faces(center_data(X_test, mean_face), selected_eigenfaces)
+        if split_applied and len(X_test) > 0
+        else None
+    )
+    threshold = calibrate_distance_threshold(
+        train_weights,
+        y_train,
+        test_weights=test_weights,
+        y_test=y_test if split_applied else None,
+    )
+
     num_classes = int(len(np.unique(y)))
     resolved_name = dataset_name or dataset_path.name
 
@@ -201,6 +215,7 @@ def initialize_eigenfaces_model(
             "explained_variance": explained_variance[:k],
             "train_weights": train_weights,
             "train_labels": y_train,
+            "threshold": threshold,
             "dataset_name": resolved_name,
             "dataset_path": str(dataset_path),
             "image_height": image_height,
@@ -225,6 +240,7 @@ def initialize_eigenfaces_model(
         "train_images": int(len(X_train)),
         "test_images": int(len(X_test)),
         "eigenfaces_components": k,
+        "distance_threshold": round(float(threshold), 4),
         "split_applied": split_applied,
     }
 
@@ -470,6 +486,11 @@ def read_root():
         "train_images": model_state["num_samples"],
         "test_images": model_state["num_test_samples"],
         "eigenfaces_components": model_state["num_components"],
+        "distance_threshold": (
+            round(float(model_state["threshold"]), 4)
+            if model_state["threshold"] is not None
+            else None
+        ),
     }
 
 
@@ -608,16 +629,30 @@ async def recognize_face(file: UploadFile = File(...)):
             model_state["selected_eigenfaces"],
         )
 
+        threshold = model_state["threshold"]
+        if threshold is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Recognition threshold is not calibrated yet.",
+            )
+
         predicted_label, distance = predict_face(
             face_weights[0],
             model_state["train_weights"],
             model_state["train_labels"],
+            threshold,
         )
 
+        is_unknown = str(predicted_label) == "Unknown"
         return {
             "predicted_identity": str(predicted_label),
             "distance": round(float(distance), 4),
-            "message": "Face recognized successfully",
+            "threshold": round(float(threshold), 4),
+            "message": (
+                "Unknown person detected (distance exceeds threshold)"
+                if is_unknown
+                else "Face recognized successfully"
+            ),
         }
     except HTTPException:
         raise

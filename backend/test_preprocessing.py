@@ -3,7 +3,7 @@ from algorithms.eigenfaces import calculate_mean_face, center_data, calculate_co
 from sklearn.model_selection import train_test_split
 import matplotlib.pyplot as plt
 import numpy as np
-from algorithms.recognition import predict_face
+from algorithms.recognition import calibrate_distance_threshold, predict_face
 
 # test the mean face processing
 X, y = load_dataset("dataset/att_faces")
@@ -206,12 +206,23 @@ print("First training face weights:", train_weights[0][:10])
 
 print("First testing face weights:", test_weights[0][:10])
 
+# Calibrate distance threshold using validation data
+
+threshold = calibrate_distance_threshold(
+    train_weights,
+    y_train,
+    test_weights=test_weights,
+    y_test=y_test,
+)
+print("Calibrated Euclidean distance threshold:", threshold)
+
 # Test face prediction
 
 predicted_label, distance = predict_face(
     test_weights[0],
     train_weights,
-    y_train
+    y_train,
+    threshold,
 )
 
 print("Actual identity:", y_test[0])
@@ -226,7 +237,8 @@ for test_face in test_weights:
     predicted_label, distance = predict_face(
         test_face,
         train_weights,
-        y_train
+        y_train,
+        threshold,
     )
 
     predictions.append(predicted_label)

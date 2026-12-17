@@ -1,4 +1,3 @@
-"""Eigenfaces computation (PCA) utilities."""
 import numpy as np
 
 def calculate_mean_face(X):

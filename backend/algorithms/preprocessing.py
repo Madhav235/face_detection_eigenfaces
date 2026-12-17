@@ -1,5 +1,4 @@
-"""Image preprocessing utilities for Eigenfaces recognition."""
-# Loading The image
+
 
 import cv2
 import os

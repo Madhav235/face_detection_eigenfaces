@@ -1,4 +1,11 @@
-import { AlertCircle, Loader2, Ruler, ScanFace, UserCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  Loader2,
+  Ruler,
+  ScanFace,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
 
 function formatDistance(distance) {
   if (typeof distance !== 'number' || !Number.isFinite(distance)) {
@@ -8,6 +15,9 @@ function formatDistance(distance) {
 }
 
 export default function RecognitionResultCard({ result, isLoading, error }) {
+  const isUnknown =
+    result && String(result.identity).trim().toLowerCase() === 'unknown';
+
   return (
     <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
       <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
@@ -15,8 +25,14 @@ export default function RecognitionResultCard({ result, isLoading, error }) {
           Recognition Result
         </h2>
         {result && !isLoading && !error && (
-          <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-            Match Found
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              isUnknown
+                ? 'bg-amber-50 text-amber-700'
+                : 'bg-blue-50 text-blue-700'
+            }`}
+          >
+            {isUnknown ? 'Unknown Person' : 'Match Found'}
           </span>
         )}
       </div>
@@ -50,10 +66,18 @@ export default function RecognitionResultCard({ result, isLoading, error }) {
         <div className="flex flex-1 flex-col justify-center space-y-4">
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-500">
-              <UserCheck className="h-4 w-4 text-blue-600" />
+              {isUnknown ? (
+                <UserX className="h-4 w-4 text-amber-600" />
+              ) : (
+                <UserCheck className="h-4 w-4 text-blue-600" />
+              )}
               Predicted Identity
             </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+            <p
+              className={`mt-2 text-2xl font-semibold tracking-tight ${
+                isUnknown ? 'text-amber-700' : 'text-slate-900'
+              }`}
+            >
               {result.identity}
             </p>
           </div>
@@ -67,7 +91,11 @@ export default function RecognitionResultCard({ result, isLoading, error }) {
               {formatDistance(result.euclideanDistance)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Lower distance indicates a closer match in Eigenface space.
+              {typeof result.threshold === 'number'
+                ? isUnknown
+                  ? `Distance exceeds calibrated threshold (${formatDistance(result.threshold)}).`
+                  : `Within calibrated threshold (${formatDistance(result.threshold)}).`
+                : 'Lower distance indicates a closer match in Eigenface space.'}
             </p>
           </div>
         </div>

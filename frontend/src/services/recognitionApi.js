@@ -90,9 +90,18 @@ function normalizeRecognitionResponse(data) {
     );
   }
 
+  const rawThreshold = data.threshold ?? data.distance_threshold;
+  const threshold =
+    rawThreshold !== undefined &&
+    rawThreshold !== null &&
+    Number.isFinite(Number(rawThreshold))
+      ? Number(rawThreshold)
+      : null;
+
   return {
     identity: String(identity),
     euclideanDistance,
+    threshold,
   };
 }
 
